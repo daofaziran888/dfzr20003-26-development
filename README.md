@@ -11,12 +11,14 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/hour_ledger.py  传习工时核定专用接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/hour_ledger.py  工时抵扣/撤回/归档台账
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -68,6 +70,22 @@ npm run dev
 | 知识产权 | `ip_right` | 权属登记 | 权利类型、权利人、登记日期 |
 | 传承评估 | `evaluation` | 评估报告 | 评估对象、评估周期、评分结果 |
 | 濒危抢救 | `emer_rescue` | 抢救项目 | 濒危等级、抢救方案、实施团队 |
+| 传习工时核定 | `teaching_hour` | 工时凭证 | 凭证编号、签到编号、授课日期、实际/有效工时 |
+
+### 传习工时核定口径
+
+传承评估只记录评估周期和评分结果，师傅真实授课工时通过**师傅工时认定凭证**
+（`teaching_hour`）单独核定：凭证从传承评估周期签发、挂在传承人档案下，用于
+办理**年度认定复审**和**冬训续聘复审**。
+
+- 同一段实际授课（同一份签到）只能用于一项复审的工时抵扣；两个复审核定范围
+  交叠（如同一堂 1 月 4 日补课）也不能重复使用，避免档案多算一倍。
+- 学徒撤回错误签到时，只冲减该签到对应凭证的有效授课证据，不影响其他凭证；
+  已归档复审的历史快照不被静默改写，需“重新打开旧认定”后据实调整。
+- 复审归档时固化当时采用的签到、工时依据、评估得分与原签字，之后仍可查回。
+- 专用接口前缀 `/api/hours`：签发凭证 `/vouchers`、办理复审 `/reviews`、
+  抵扣 `/apply`、撤回 `/vouchers/{id}/withdraw`、归档/重开
+  `/reviews/{id}/archive|reopen`、台账 `/artisan/{id}/ledger`。
 
 ## 约定
 

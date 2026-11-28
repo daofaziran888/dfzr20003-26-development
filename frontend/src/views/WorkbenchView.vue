@@ -15,6 +15,9 @@
         <button v-if="showHeritageChainButton" class="btn accent" data-testid="heritage-chain" type="button" @click="loadHeritageChain">
           传承链追溯
         </button>
+        <button v-if="showHourLedgerButton" class="btn accent" data-testid="hour-ledger-open" type="button" @click="toggleHourLedger">
+          {{ showHourLedger ? '收起工时台账' : '工时台账' }}
+        </button>
       </div>
     </header>
 
@@ -117,6 +120,14 @@
         </div>
       </div>
     </aside>
+
+    <!-- 传习工时台账面板：凭证、复审抵扣、归档查回 -->
+    <HourLedgerPanel
+      v-if="showHourLedger && hourLedgerData"
+      :ledger="hourLedgerData"
+      @close="showHourLedger = false"
+      @changed="loadHourLedger"
+    />
   </section>
 </template>
 
@@ -126,11 +137,14 @@ import { computed, onMounted, ref } from 'vue'
 import {
   createEntry,
   downloadEntries,
+  fetchHourLedger,
   listEntries,
   moduleMeta,
   runAction as applyAction,
+  type HourLedger,
 } from '@/api/backend-service'
 import { fetchJson } from '@/api/client'
+import HourLedgerPanel from './HourLedgerPanel.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -155,6 +169,30 @@ const chainEdges = ref<any[]>([])
 const showHeritageChainButton = computed(() =>
   ['skill_card', 'artisan'].includes(meta.key)
 )
+
+// 传习工时台账：工时凭证页与传承人档案页都可打开，默认定位到工时场景传承人「甲」(id=4)。
+const HOUR_LEDGER_ARTISAN_ID = 4
+const showHourLedgerButton = computed(() =>
+  ['teaching_hour', 'artisan'].includes(meta.key),
+)
+const showHourLedger = ref(false)
+const hourLedgerData = ref<HourLedger | null>(null)
+
+function toggleHourLedger() {
+  showHourLedger.value = !showHourLedger.value
+  if (showHourLedger.value) void loadHourLedger()
+}
+
+async function loadHourLedger() {
+  errorMessage.value = ''
+  try {
+    hourLedgerData.value = await fetchHourLedger(HOUR_LEDGER_ARTISAN_ID)
+    // 台账抵扣/撤回后同步刷新凭证列表，保证表格状态一致。
+    if (meta.key === 'teaching_hour') await reload()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '工时台账读取失败'
+  }
+}
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },

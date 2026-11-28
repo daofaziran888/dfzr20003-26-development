@@ -4,19 +4,35 @@
 """
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from app.seed import SEED_ROWS
 
+# 仅作内部台账、不直接作为业务模块暴露在运营概览里的表。
+INTERNAL_TABLES = {"teaching_hour_review"}
+
 
 class Store:
     def __init__(self) -> None:
+        # 深拷贝：工时台账等模块带有嵌套的抵扣明细/归档快照，
+        # 避免运行期改动回写到种子数据。
         self._tables: dict[str, list[dict[str, Any]]] = {
-            name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
+            name: copy.deepcopy(rows) for name, rows in SEED_ROWS.items()
         }
 
     def module_names(self) -> list[str]:
         return sorted(self._tables)
+
+    def public_module_names(self) -> list[str]:
+        """运营概览/健康检查展示的业务模块（排除内部台账表）。"""
+        return [name for name in self.module_names() if name not in INTERNAL_TABLES]
+
+    def reset(self) -> None:
+        """从种子数据重建全部内存表，供测试在用例间回到初始状态。"""
+        self._tables = {
+            name: copy.deepcopy(rows) for name, rows in SEED_ROWS.items()
+        }
 
     def rows(self, module: str) -> list[dict[str, Any]]:
         return self._tables.setdefault(module, [])
@@ -29,7 +45,7 @@ class Store:
 
     def overview(self) -> dict[str, object]:
         modules: list[dict[str, object]] = []
-        for name in self.module_names():
+        for name in self.public_module_names():
             rows = self.rows(name)
             modules.append({
                 "name": name,
